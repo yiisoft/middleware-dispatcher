@@ -40,7 +40,7 @@ final class InvalidMiddlewareDefinitionException extends InvalidArgumentExceptio
         return 'Invalid middleware definition';
     }
 
-    public function getSolution(): ?string
+    public function getSolution(): string
     {
         $solution = [
             <<<SOLUTION
@@ -173,19 +173,22 @@ final class InvalidMiddlewareDefinitionException extends InvalidArgumentExceptio
                 SOLUTION;
             }
 
-            /** @psalm-suppress MixedArgument In valid array definition element "class" always is string */
-            return sprintf(
-                'Array definition is valid, class `%s` exists, but does not implement `%s`.',
-                $this->definition['class'],
-                MiddlewareInterface::class,
-            );
+            $class = $this->definition['class'] ?? null;
+
+            return is_string($class)
+                ? sprintf(
+                    'Array definition is valid, class `%s` exists, but does not implement `%s`.',
+                    $class,
+                    MiddlewareInterface::class,
+                )
+                : null;
         }
 
         return null;
     }
 
     /**
-     * @psalm-assert-if-true string $this->definition
+     * @phpstan-assert-if-true string $this->definition
      */
     private function isStringNotClassName(): bool
     {
@@ -194,7 +197,7 @@ final class InvalidMiddlewareDefinitionException extends InvalidArgumentExceptio
     }
 
     /**
-     * @psalm-assert-if-true class-string $this->definition
+     * @phpstan-assert-if-true class-string $this->definition
      */
     private function isNotMiddlewareClassName(): bool
     {
@@ -203,7 +206,7 @@ final class InvalidMiddlewareDefinitionException extends InvalidArgumentExceptio
     }
 
     /**
-     * @psalm-assert-if-true array{0:class-string,1:string} $this->definition
+     * @phpstan-assert-if-true array{0:class-string,1:string} $this->definition
      */
     private function isControllerWithNonExistAction(): bool
     {

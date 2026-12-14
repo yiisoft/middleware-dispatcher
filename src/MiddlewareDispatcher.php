@@ -13,7 +13,8 @@ use Psr\Http\Server\RequestHandlerInterface;
 use function array_reverse;
 
 /**
- * @psalm-import-type MiddlewareFactoryClosure from MiddlewareStack
+ * @phpstan-import-type MiddlewareFactoryClosure from MiddlewareStack
+ * @phpstan-import-type MiddlewareDefinition from MiddlewareFactory
  */
 final class MiddlewareDispatcher
 {
@@ -25,12 +26,12 @@ final class MiddlewareDispatcher
     private ?MiddlewareStack $stack = null;
 
     /**
-     * @var array[]|callable[]|string[]
+     * @var array<array-key, MiddlewareDefinition>
      */
     private array $middlewareDefinitions = [];
 
     /**
-     * @param array[]|callable[]|string[] $middlewareDefinitions Middleware handlers. Last specified handler will be
+     * @param array<array-key, MiddlewareDefinition> $middlewareDefinitions Middleware handlers. Last specified handler will be
      * executed first. Each array element is:
      *
      * - A name of PSR-15 middleware class. The middleware instance will be obtained from container executed.
@@ -72,7 +73,7 @@ final class MiddlewareDispatcher
     /**
      * Returns new instance with middleware handlers replaced with the ones provided.
      *
-     * @param array[]|callable[]|string[] $middlewareDefinitions Middleware handlers. Last specified handler will be
+     * @param array<array-key, MiddlewareDefinition> $middlewareDefinitions Middleware handlers. Last specified handler will be
      * executed first. See {@see __construct()} for the list of supported definition formats.
      *
      * @deprecated since 5.5.0, pass middleware definitions to the {@see __construct()} instead.
@@ -98,7 +99,7 @@ final class MiddlewareDispatcher
     }
 
     /**
-     * @psalm-return MiddlewareFactoryClosure[]
+     * @return MiddlewareFactoryClosure[]
      */
     private function buildMiddlewares(): array
     {

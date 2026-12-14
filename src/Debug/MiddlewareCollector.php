@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Yiisoft\Middleware\Dispatcher\Debug;
 
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
 use ReflectionClass;
 use Yiisoft\Middleware\Dispatcher\Event\AfterMiddleware;
 use Yiisoft\Middleware\Dispatcher\Event\BeforeMiddleware;
@@ -14,18 +16,33 @@ use Yiisoft\Yii\Debug\Collector\TimelineCollector;
 use function count;
 use function is_array;
 use function is_string;
+use function is_object;
 
+/**
+ * Collects data about middleware executed during request handling.
+ *
+ * @phpstan-type BeforeActionData = array{name: string, time: float, memory: int, request: ServerRequestInterface}
+ * @phpstan-type AfterActionData = array{name: string, time: float, memory: int, response: ResponseInterface|null}
+ * @phpstan-type ActionHandlerData = array{
+ *     name: string,
+ *     startTime: float,
+ *     request: ServerRequestInterface,
+ *     response: ResponseInterface|null,
+ *     endTime: float,
+ *     memory: int,
+ * }
+ */
 final class MiddlewareCollector implements SummaryCollectorInterface
 {
     use CollectorTrait;
 
     /**
-     * @var array[]
+     * @var array<int, BeforeActionData>
      */
     private array $beforeStack = [];
 
     /**
-     * @var array[]
+     * @var array<int, AfterActionData>
      */
     private array $afterStack = [];
 
@@ -33,6 +50,13 @@ final class MiddlewareCollector implements SummaryCollectorInterface
         private readonly TimelineCollector $timelineCollector,
     ) {}
 
+    /**
+     * @return array{}|array{
+     *     beforeStack: array<int, BeforeActionData>,
+     *     actionHandler: ActionHandlerData|array{},
+     *     afterStack: array<int, AfterActionData>,
+     * }
+     */
     public function getCollected(): array
     {
         if (!$this->isActive()) {
@@ -65,20 +89,21 @@ final class MiddlewareCollector implements SummaryCollectorInterface
             method_exists($event->getMiddleware(), '__debugInfo')
             && (new ReflectionClass($event->getMiddleware()))->isAnonymous()
         ) {
-            /**
-             * @var callable $callback
-             * @psalm-suppress MixedArrayAccess
-             */
-            $callback = $event->getMiddleware()->__debugInfo()['callback'];
-            if (is_array($callback)) {
-                if (is_string($callback[0])) {
-                    $name = implode('::', $callback);
-                } else {
-                    $name = $callback[0]::class . '::' . $callback[1];
-                }
-            } elseif (is_string($callback)) {
+            $debugInfo = $event->getMiddleware()->__debugInfo();
+            /** @var mixed $callback */
+            $callback = is_array($debugInfo) ? ($debugInfo['callback'] ?? null) : null;
+            $name = $event->getMiddleware()::class;
+
+            if (is_string($callback)) {
                 $name = '{closure:' . $callback . '}';
-            } else {
+            } elseif (is_array($callback)) {
+                [$class, $method] = $callback;
+                if (is_string($class) && is_string($method)) {
+                    $name = $class . '::' . $method;
+                } elseif (is_object($class) && is_string($method)) {
+                    $name = $class::class . '::' . $method;
+                }
+            } elseif (is_object($callback)) {
                 $name = 'object(Closure)#' . spl_object_id($callback);
             }
         } else {
@@ -102,6 +127,9 @@ final class MiddlewareCollector implements SummaryCollectorInterface
         $this->timelineCollector->collect($this, spl_object_id($event));
     }
 
+    /**
+     * @return array{}|array{total: int}
+     */
     public function getSummary(): array
     {
         if (!$this->isActive()) {
@@ -118,6 +146,12 @@ final class MiddlewareCollector implements SummaryCollectorInterface
         $this->afterStack = [];
     }
 
+    /**
+     * @param BeforeActionData $beforeAction
+     * @param AfterActionData $afterAction
+     *
+     * @return ActionHandlerData
+     */
     private function getActionHandler(array $beforeAction, array $afterAction): array
     {
         return [
