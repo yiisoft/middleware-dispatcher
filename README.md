@@ -18,7 +18,7 @@ request instance, dispatcher executes it and produces a response instance.
 
 ## Requirements
 
-- PHP 8.1 - 8.5.
+- PHP 8.1 - 8.6.
 
 ## Installation
 

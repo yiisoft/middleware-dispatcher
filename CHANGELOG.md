@@ -3,6 +3,7 @@
 ## 5.5.0 under development
 
 - Chg #127: Replace Psalm with PHPStan (@dyaskur)
+- Enh #128: Add PHP 8.6 support (@dyaskur)
 - New #123: Add ability to pass middleware definitions to `MiddlewareDispatcher` constructor (@vjik)
 - Chg #123: Mark `MiddlewareDispatcher::withMiddlewares()` as deprecated (@vjik)
 - Enh #114: Explicitly import functions and constants in "use" section (@rustamwin)
