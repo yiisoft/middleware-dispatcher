@@ -29,6 +29,7 @@ final class MiddlewareCollectorTest extends AbstractCollectorTestCase
         $collector->collect(new BeforeMiddleware($this->createCallableMiddleware(static fn() => 1), new ServerRequest('GET', '/test')));
         $collector->collect(new BeforeMiddleware($this->createCallableMiddleware([DummyMiddleware::class, 'process']), new ServerRequest('GET', '/test')));
         $collector->collect(new BeforeMiddleware($this->createCallableMiddleware('time'), new ServerRequest('GET', '/test')));
+        $collector->collect(new BeforeMiddleware($this->createCallableMiddleware([new DummyMiddleware(), 'process']), new ServerRequest('GET', '/test')));
 
         // action
         $collector->collect(new BeforeMiddleware(new DummyMiddleware(), new ServerRequest('GET', '/test')));
@@ -38,6 +39,7 @@ final class MiddlewareCollectorTest extends AbstractCollectorTestCase
         $collector->collect(new AfterMiddleware($this->createCallableMiddleware(static fn() => 1), new Response(200)));
         $collector->collect(new AfterMiddleware($this->createCallableMiddleware([DummyMiddleware::class, 'process']), new Response(200)));
         $collector->collect(new AfterMiddleware($this->createCallableMiddleware('time'), new Response(200)));
+        $collector->collect(new AfterMiddleware($this->createCallableMiddleware([new DummyMiddleware(), 'process']), new Response(200)));
     }
 
     protected function getCollector(): CollectorInterface
@@ -56,15 +58,17 @@ final class MiddlewareCollectorTest extends AbstractCollectorTestCase
         $this->assertEquals(DummyMiddleware::class, $data['actionHandler']['name']);
         $this->assertEquals('GET', $data['actionHandler']['request']->getMethod());
 
-        $this->assertCount(3, $data['beforeStack']);
+        $this->assertCount(4, $data['beforeStack']);
         $this->assertStringStartsWith('object(Closure)#', $data['beforeStack'][0]['name']);
         $this->assertEquals(DummyMiddleware::class . '::process', $data['beforeStack'][1]['name']);
         $this->assertEquals('{closure:time}', $data['beforeStack'][2]['name']);
+        $this->assertEquals(DummyMiddleware::class . '::process', $data['beforeStack'][3]['name']);
 
-        $this->assertCount(3, $data['afterStack']);
+        $this->assertCount(4, $data['afterStack']);
         $this->assertStringStartsWith('object(Closure)#', $data['afterStack'][0]['name']);
         $this->assertEquals(DummyMiddleware::class . '::process', $data['afterStack'][1]['name']);
         $this->assertEquals('{closure:time}', $data['afterStack'][2]['name']);
+        $this->assertEquals(DummyMiddleware::class . '::process', $data['afterStack'][3]['name']);
     }
 
     private function createCallableMiddleware(callable|array $callable): MiddlewareInterface

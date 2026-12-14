@@ -25,6 +25,8 @@ use Yiisoft\Middleware\Dispatcher\Tests\Support\UseParamsController;
 use Yiisoft\Middleware\Dispatcher\Tests\Support\UseParamsMiddleware;
 use Yiisoft\Test\Support\Container\SimpleContainer;
 
+use stdClass;
+
 final class MiddlewareFactoryTest extends TestCase
 {
     public function testCreateFromString(): void
@@ -312,6 +314,20 @@ final class MiddlewareFactoryTest extends TestCase
         $middleware = $this
             ->getMiddlewareFactory($container)
             ->create([InvalidController::class, 'index']);
+
+        $this->expectException(InvalidMiddlewareDefinitionException::class);
+        $middleware->process(
+            $this->createMock(ServerRequestInterface::class),
+            $this->createMock(RequestHandlerInterface::class),
+        );
+    }
+
+    public function testInvalidMiddlewareWithWrongControllerInstance(): void
+    {
+        $container = $this->getContainer([TestController::class => new stdClass()]);
+        $middleware = $this
+            ->getMiddlewareFactory($container)
+            ->create([TestController::class, 'index']);
 
         $this->expectException(InvalidMiddlewareDefinitionException::class);
         $middleware->process(
