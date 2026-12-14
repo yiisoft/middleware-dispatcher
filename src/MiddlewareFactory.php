@@ -25,7 +25,9 @@ use function is_callable;
 /**
  * Creates a PSR-15 middleware based on the definition provided.
  *
- * @psalm-import-type ArrayDefinitionConfig from ArrayDefinition
+ * @phpstan-import-type ArrayDefinitionConfig from ArrayDefinition
+ *
+ * @phpstan-type MiddlewareDefinition = callable|string|ArrayDefinitionConfig|array{0: class-string, 1: non-empty-string}
  */
 final class MiddlewareFactory
 {
@@ -38,7 +40,7 @@ final class MiddlewareFactory
     ) {}
 
     /**
-     * @param array|callable|string $middlewareDefinition Middleware definition in one of the following formats:
+     * @param MiddlewareDefinition $middlewareDefinition Middleware definition in one of the following formats:
      *
      * - A name of PSR-15 middleware class. The middleware instance will be obtained from container and executed.
      * - A name of PSR-15 request handler class. The request handler instance will be obtained from container and executed.
@@ -82,7 +84,6 @@ final class MiddlewareFactory
             /**
              * @var MiddlewareInterface
              *
-             * @psalm-suppress InvalidArgument Need for Psalm version 4.* only.
              */
             return ArrayDefinition::fromConfig($middlewareDefinition)->resolve($this->container);
         }
@@ -99,7 +100,9 @@ final class MiddlewareFactory
     }
 
     /**
-     * @psalm-assert-if-true class-string<MiddlewareInterface> $definition
+     * @param array<mixed>|callable|string $definition
+     *
+     * @phpstan-assert-if-true class-string<MiddlewareInterface> $definition
      */
     private function isMiddlewareClassDefinition(array|callable|string $definition): bool
     {
@@ -108,7 +111,9 @@ final class MiddlewareFactory
     }
 
     /**
-     * @psalm-assert-if-true class-string<RequestHandlerInterface> $definition
+     * @param array<mixed>|callable|string $definition
+     *
+     * @phpstan-assert-if-true class-string<RequestHandlerInterface> $definition
      */
     private function isRequestHandlerClassDefinition(array|callable|string $definition): bool
     {
@@ -117,19 +122,22 @@ final class MiddlewareFactory
     }
 
     /**
-     * @psalm-assert-if-true class-string|object $definition
+     * @param array<mixed>|callable|string $definition
+     *
+     * @phpstan-assert-if-true class-string $definition
      */
     private function isInvokableClassDefinition(array|callable|string $definition): bool
     {
         /**
-         * @psalm-suppress ArgumentTypeCoercion `method_exists()` allow use any string as first argument and returns
          * false if it not class name.
          */
         return is_string($definition) && method_exists($definition, '__invoke');
     }
 
     /**
-     * @psalm-assert-if-true array{0:class-string, 1:non-empty-string}|callable $definition
+     * @param array<mixed>|callable|string $definition
+     *
+     * @phpstan-assert-if-true array{0: class-string, 1: non-empty-string}|callable $definition
      */
     private function isCallableDefinition(array|callable|string $definition): bool
     {
@@ -149,7 +157,9 @@ final class MiddlewareFactory
     }
 
     /**
-     * @psalm-assert-if-true ArrayDefinitionConfig $definition
+     * @param array<mixed>|callable|string $definition
+     *
+     * @phpstan-assert-if-true ArrayDefinitionConfig $definition
      */
     private function isArrayDefinition(array|callable|string $definition): bool
     {
@@ -163,11 +173,16 @@ final class MiddlewareFactory
             return false;
         }
 
-        return is_subclass_of((string) ($definition['class'] ?? ''), MiddlewareInterface::class);
+        /** @var mixed $class */
+        $class = $definition['class'] ?? null;
+
+        return is_string($class) && is_subclass_of($class, MiddlewareInterface::class);
     }
 
     /**
-     * @psalm-assert-if-true string $definition
+     * @param array<mixed>|callable|string $definition
+     *
+     * @phpstan-assert-if-true string $definition
      */
     private function isContainerAlias(array|callable|string $definition): bool
     {
@@ -192,8 +207,7 @@ final class MiddlewareFactory
             /** @var callable */
             private $callback;
             /**
-             * @var ReflectionParameter[]
-             * @psalm-var array<string,ReflectionParameter>
+             * @var array<string,ReflectionParameter>
              */
             private array $callableParameters = [];
 
@@ -253,8 +267,7 @@ final class MiddlewareFactory
     {
         return new class ($this->container, $this->parametersResolver, $class, $method) implements MiddlewareInterface {
             /**
-             * @var ReflectionParameter[]
-             * @psalm-var array<string,ReflectionParameter>
+             * @var array<string,ReflectionParameter>
              */
             private array $actionParameters = [];
 
@@ -286,8 +299,13 @@ final class MiddlewareFactory
                     );
                 }
 
+                $callback = [$controller, $this->method];
+                if (!is_callable($callback)) {
+                    throw new InvalidMiddlewareDefinitionException([$this->class, $this->method]);
+                }
+
                 /** @var mixed|ResponseInterface $response */
-                $response = (new Injector($this->container))->invoke([$controller, $this->method], $parameters);
+                $response = (new Injector($this->container))->invoke($callback, $parameters);
                 if ($response instanceof ResponseInterface) {
                     return $response;
                 }
@@ -295,7 +313,7 @@ final class MiddlewareFactory
                 throw new InvalidMiddlewareDefinitionException([$this->class, $this->method]);
             }
 
-            public function __debugInfo()
+            public function __debugInfo(): array
             {
                 return [
                     'callback' => [$this->class, $this->method],

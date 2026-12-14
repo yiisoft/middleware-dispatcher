@@ -15,7 +15,7 @@ use Yiisoft\Middleware\Dispatcher\Event\AfterMiddleware;
 use Yiisoft\Middleware\Dispatcher\Event\BeforeMiddleware;
 
 /**
- * @psalm-type MiddlewareFactoryClosure = Closure():MiddlewareInterface
+ * @phpstan-type MiddlewareFactoryClosure = Closure():MiddlewareInterface
  */
 final class MiddlewareStack implements RequestHandlerInterface
 {
@@ -28,12 +28,10 @@ final class MiddlewareStack implements RequestHandlerInterface
     private ?RequestHandlerInterface $stack = null;
 
     /**
-     * @param Closure[] $middlewares Middlewares.
+     * @param MiddlewareFactoryClosure[] $middlewares Middlewares.
      * @param RequestHandlerInterface $fallbackHandler Fallback handler
      * @param EventDispatcherInterface|null $eventDispatcher Event dispatcher to use for triggering before/after
      * middleware events.
-     *
-     * @psalm-param MiddlewareFactoryClosure[] $middlewares
      */
     public function __construct(
         private readonly array $middlewares,
@@ -55,7 +53,7 @@ final class MiddlewareStack implements RequestHandlerInterface
     }
 
     /**
-     * @psalm-assert RequestHandlerInterface $this->stack
+     * @phpstan-assert RequestHandlerInterface $this->stack
      */
     private function build(): void
     {
@@ -71,7 +69,7 @@ final class MiddlewareStack implements RequestHandlerInterface
     /**
      * Wrap handler by middlewares.
      *
-     * @psalm-param MiddlewareFactoryClosure $middlewareFactory
+     * @param MiddlewareFactoryClosure $middlewareFactory
      */
     private function wrap(Closure $middlewareFactory, RequestHandlerInterface $handler): RequestHandlerInterface
     {
@@ -80,7 +78,7 @@ final class MiddlewareStack implements RequestHandlerInterface
 
             public function __construct(
                 /**
-                 * @psalm-var MiddlewareFactoryClosure
+                 * @var Closure(): MiddlewareInterface
                  */
                 private readonly Closure $middlewareFactory,
                 private readonly RequestHandlerInterface $handler,
